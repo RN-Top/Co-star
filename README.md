@@ -22,6 +22,13 @@ Birthday astrology + numerology oracle
 - **Ask** – ask the oracle a question
 - **Match** – compatibility with someone
 
+## Saving readings
+Every reading has "Save as text" (.txt)
+and "Save as picture" (.png) buttons. The
+Chart tab also saves the wheel as SVG.
+Pictures use the DejaVu Sans font in
+fonts/ (free license in that folder).
+
 ## Serious / Humor switch
 Serious: traditional readings with
 dignities (domicile, exaltation, detriment,

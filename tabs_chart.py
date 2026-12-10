@@ -13,7 +13,12 @@ from texts_aspects import ASPECT
 from texts_numbers import NUMBER, KIND, YEAR
 import texts_humor as H
 from bridge import bridge
+from saver import save_buttons
 import style
+
+
+def who(res):
+    return res["data"]["name"] or "My"
 
 
 def show_chart(st, res, zodiac):
@@ -27,8 +32,13 @@ def show_chart(st, res, zodiac):
                    "rising sign are left out, "
                    "and the Moon may be off by "
                    "up to 7°.")
-    components.html(svg_wheel(c, zodiac),
-                    height=380)
+    svg = svg_wheel(c, zodiac)
+    components.html(svg, height=380)
+    st.download_button(
+        "Save wheel picture (SVG)",
+        data=svg.encode("utf-8"),
+        file_name="chart-wheel.svg",
+        mime="image/svg+xml", key="wheel_svg")
     rows = []
     for p in c["points"]:
         rows.append({
@@ -41,43 +51,61 @@ def show_chart(st, res, zodiac):
         })
     st.dataframe(rows, hide_index=True,
                  use_container_width=True)
-    st.caption(
-        f"Engine: {c['engine']} · Houses: "
-        f"{c['system'] or 'none'} · Lahiri "
-        f"ayanamsa {c['ayanamsa']:.3f}° · "
-        f"UTC {res['utc']:%Y-%m-%d %H:%M}")
+    info = (f"Engine: {c['engine']} · Houses: "
+            f"{c['system'] or 'none'} · Lahiri "
+            f"ayanamsa {c['ayanamsa']:.3f}° · "
+            f"UTC {res['utc']:%Y-%m-%d %H:%M}")
+    st.caption(info)
+    lines = [f"{d['date']:%B %d, %Y} · "
+             f"{d['place']['label']}", ""]
+    for r in rows:
+        h = f" · house {r['House']}" \
+            if r["House"] else ""
+        lines.append(f"{r['Point']}: tropical "
+                     f"{r['Tropical']}, sidereal "
+                     f"{r['Sidereal']}{h} "
+                     f"{r['R']}".rstrip())
+    lines += ["", info]
+    save_buttons(st, f"{who(res)} birth chart",
+                 "\n".join(lines), "chart")
 
 
 def show_readings(st, res, zodiac, mode):
     c = res["chart"]
+    parts = []
     st.subheader(f"Placements ({zodiac})")
     sl = sect_line(c)
     if sl and mode != "Humor":
         style.card(st, "Sect", sl)
+        parts.append(f"Sect\n{sl}")
     key = "trop" if zodiac == "Tropical" \
         else "sid"
     for p in c["points"]:
         sign = sign_of(p[key])
-        with st.expander(title(p, zodiac)):
-            st.write(placement(p, zodiac))
-            if mode == "Humor":
-                st.write(
-                    f"{p['name']}: "
-                    f"{H.PLANET_JOKE[p['name']]}. "
-                    f"{H.SIGN_JOKE[sign]}")
-            else:
-                st.write(PLANET[p["name"]]["read"])
-                s = SIGN[sign]
-                st.write(
-                    f"{s['glyph']} {sign} "
-                    f"({s['element']}, "
-                    f"{s['mode']}, ruled by "
-                    f"{s['ruler']}): {s['read']}")
-            dl = dignity_line(p, zodiac, mode)
-            if dl:
-                st.write(dl)
-            if p["house"] and mode != "Humor":
-                st.write(HOUSE[p["house"]][1])
+        lines = [placement(p, zodiac)]
+        if mode == "Humor":
+            lines.append(
+                f"{p['name']}: "
+                f"{H.PLANET_JOKE[p['name']]}. "
+                f"{H.SIGN_JOKE[sign]}")
+        else:
+            s = SIGN[sign]
+            lines.append(PLANET[p["name"]]["read"])
+            lines.append(
+                f"{s['glyph']} {sign} "
+                f"({s['element']}, {s['mode']}, "
+                f"ruled by {s['ruler']}): "
+                f"{s['read']}")
+        dl = dignity_line(p, zodiac, mode)
+        if dl:
+            lines.append(dl)
+        if p["house"] and mode != "Humor":
+            lines.append(HOUSE[p["house"]][1])
+        head = title(p, zodiac)
+        with st.expander(head):
+            for ln in lines:
+                st.write(ln)
+        parts.append(head + "\n" + "\n".join(lines))
     st.subheader("Aspects")
     pts = [p for p in c["points"]
            if p["name"] in MAIN
@@ -87,12 +115,18 @@ def show_readings(st, res, zodiac, mode):
         head = (f"{f['a']} {a['glyph']} "
                 f"{f['b']} · {f['aspect']} "
                 f"(orb {f['orb']:.1f}°)")
-        style.card(st, head, aspect_line(f) + " "
-                   + aspect_read(f["aspect"], mode))
+        body = (aspect_line(f) + " "
+                + aspect_read(f["aspect"], mode))
+        style.card(st, head, body)
+        parts.append(f"{head}\n{body}")
+    save_buttons(st, f"{who(res)} readings "
+                 f"({zodiac})",
+                 "\n\n".join(parts), "readings")
 
 
 def show_numbers(st, res, mode):
     nums = res["nums"]
+    parts = []
     if "Expression" not in nums:
         st.info("Add your full birth name in "
                 "the Birth tab for name numbers.")
@@ -105,12 +139,19 @@ def show_numbers(st, res, mode):
                 mode != "Humor":
             body += f"<br>This is {YEAR[n]}"
         style.card(st, head, body)
+        parts.append(f"{head}\n{body}")
+    save_buttons(st, f"{who(res)} numbers",
+                 "\n\n".join(parts), "numbers")
 
 
 def show_bridge(st, res, zodiac):
+    parts = []
     st.caption("Where your numbers meet your "
                "chart. Number-planet links are "
                "Cheiro's (modern, 1920s).")
     for head, body in bridge(res["chart"],
                              res["nums"], zodiac):
         style.card(st, head, body)
+        parts.append(f"{head}\n{body}")
+    save_buttons(st, f"{who(res)} bridge",
+                 "\n\n".join(parts), "bridge")

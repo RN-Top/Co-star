@@ -9,6 +9,7 @@ from texts_numbers import NUMBER, YEAR
 from inputs import birth_form
 from ai import ask_claude
 from chart import transits, deg_text
+from saver import save_buttons
 import compat
 import world
 import style
@@ -25,28 +26,40 @@ def now_utc():
     return datetime.now(ZoneInfo("UTC"))
 
 
+def say(st, parts, md):
+    st.markdown(md)
+    parts.append(md)
+
+
+def card(st, parts, head, body):
+    style.card(st, head, body)
+    parts.append(f"{head}\n{body}")
+
+
 def show_world(st, mode):
+    parts = []
     sky = world.sky_now(now_utc())
+    title = f"World sky · {datetime.now():%B %d, %Y}"
     st.subheader("The sky today, for everyone")
     ph, text, lit, _ = world.moon_phase(sky)
-    style.card(st, f"{ph} · {lit:.0f}% lit",
-               world.phase_text(ph, text, mode))
+    card(st, parts, f"{ph} · {lit:.0f}% lit",
+         world.phase_text(ph, text, mode))
     nxt, hrs = world.moon_next_sign(sky)
     m = deg_text(
         [p for p in sky["points"]
          if p["name"] == "Moon"][0]["trop"])
-    style.card(st, f"Moon {m}",
-               f"Moves into {nxt} in about "
-               f"{hrs:.0f} hours.")
+    card(st, parts, f"Moon {m}",
+         f"Moves into {nxt} in about "
+         f"{hrs:.0f} hours.")
     rx = world.retrogrades(sky)
-    style.card(st, "Retrograde now",
-               ", ".join(rx) if rx else "None")
+    card(st, parts, "Retrograde now",
+         ", ".join(rx) if rx else "None")
     for f in world.sky_aspects(sky)[:8]:
         a = ASPECT[f["aspect"]]
         head = (f"{f['a']} {a['glyph']} "
                 f"{f['b']} (orb {f['orb']:.1f}°)")
-        style.card(st, head, aspect_line(f) + " "
-                   + aspect_read(f["aspect"], mode))
+        card(st, parts, head, aspect_line(f) + " "
+             + aspect_read(f["aspect"], mode))
     rows = [{"Planet": p["name"],
              "Tropical": deg_text(p["trop"]),
              "Sidereal": deg_text(p["sid"]),
@@ -54,32 +67,41 @@ def show_world(st, mode):
             for p in sky["points"]]
     st.dataframe(rows, hide_index=True,
                  use_container_width=True)
+    parts.append("\n".join(
+        f"{r['Planet']}: {r['Tropical']} "
+        f"{r['R']}".strip() for r in rows))
+    save_buttons(st, title, "\n\n".join(parts),
+                 "world")
     ai_button(st, "AI world reading",
               "Give today's world astrology "
               "reading: the mood of the day for "
               "everyone, from this sky only.",
-              world.world_summary(sky), mode)
+              world.world_summary(sky), mode,
+              "aiworld")
 
 
 def show_today(st, res, zodiac, mode):
-    st.subheader(f"Your day · {res['today']:%B %d}")
+    parts = []
+    title = f"Your day · {res['today']:%B %d, %Y}"
+    st.subheader(title)
     sky = world.sky_now(now_utc())
     tr = transits(res["chart"], now_utc())
     for line in world.daily_lines(
             res["chart"], sky, tr, res["nums"],
             mode):
-        st.markdown(line)
+        say(st, parts, line)
     day = res["nums"].get("Personal Day")
     yr = res["nums"].get("Personal Year")
     if day:
-        st.markdown(f"**Day number {day} · "
-                    f"{NUMBER[day][0]}:** "
-                    f"{number_read(day, mode)}")
+        say(st, parts,
+            f"**Day number {day} · "
+            f"{NUMBER[day][0]}:** "
+            f"{number_read(day, mode)}")
     if yr and mode != "Humor":
-        st.markdown(f"You are in {YEAR[yr]}")
+        say(st, parts, f"You are in {YEAR[yr]}")
     if not tr:
-        st.write("No tight transits to your "
-                 "chart today. A quiet sky.")
+        say(st, parts, "No tight transits to "
+            "your chart today. A quiet sky.")
     for t in tr[:10]:
         a = ASPECT[t["aspect"]]
         head = (f"{t['a']} {a['glyph']} your "
@@ -87,7 +109,9 @@ def show_today(st, res, zodiac, mode):
         body = (aspect_line(t, "Transiting ",
                             "your ") + " "
                 + aspect_read(t["aspect"], mode))
-        style.card(st, head, body)
+        card(st, parts, head, body)
+    save_buttons(st, title, "\n\n".join(parts),
+                 "today")
     summ = (chart_summary(res["chart"],
                           res["nums"], tr, zodiac,
                           res["data"]["name"])
@@ -97,52 +121,68 @@ def show_today(st, res, zodiac, mode):
               "Give my reading for today from my "
               "birth chart, today's transits and "
               "my day number. Name each transit "
-              "you use.", summ, mode)
+              "you use.", summ, mode, "aitoday")
 
 
 def ai_button(st, label, question, summary,
-              mode):
-    key = secret(st, "ANTHROPIC_API_KEY")
-    if not key:
+              mode, key):
+    """AI reading that stays on screen, with
+    save buttons."""
+    api = secret(st, "ANTHROPIC_API_KEY")
+    if not api:
         return
-    if not st.button(label):
-        return
-    with st.spinner("Reading the sky..."):
-        text, err = ask_claude(
-            key, question, summary,
-            secret(st, "ANTHROPIC_MODEL"), mode)
-    st.markdown(text or err)
+    store = "ai_" + key
+    if st.button(label, key=key + "_btn"):
+        with st.spinner("Reading the sky..."):
+            text, err = ask_claude(
+                api, question, summary,
+                secret(st, "ANTHROPIC_MODEL"),
+                mode)
+        st.session_state[store] = text or err
+    out = st.session_state.get(store)
+    if out:
+        st.markdown(out)
+        save_buttons(st, label, out, key)
 
 
 def show_ask(st, res, zodiac, mode):
     q = st.text_area("Ask the oracle",
                      key="ask_q")
-    key = secret(st, "ANTHROPIC_API_KEY")
-    if key:
+    api = secret(st, "ANTHROPIC_API_KEY")
+    if api:
         st.caption("Answers written by Claude "
                    "from your chart.")
     else:
         st.caption("Built-in oracle. Add an "
                    "API key for AI readings.")
-    if not st.button("Ask") or not q.strip():
-        return
-    c, n = res["chart"], res["nums"]
-    t = transits(c, now_utc())
-    if key:
-        summ = chart_summary(
-            c, n, t, zodiac, res["data"]["name"])
-        with st.spinner("Reading your chart..."):
-            text, err = ask_claude(
-                key, q, summ,
-                secret(st, "ANTHROPIC_MODEL"),
-                mode)
-        if text:
-            st.markdown(text)
-            return
-        st.warning(err + " Using the built-in "
-                   "oracle instead.")
-    st.markdown(builtin_answer(
-        q, c, n, t, zodiac, res["today"], mode))
+    if st.button("Ask") and q.strip():
+        c, n = res["chart"], res["nums"]
+        t = transits(c, now_utc())
+        text = None
+        if api:
+            summ = chart_summary(
+                c, n, t, zodiac,
+                res["data"]["name"])
+            with st.spinner("Reading your "
+                            "chart..."):
+                text, err = ask_claude(
+                    api, q, summ,
+                    secret(st, "ANTHROPIC_MODEL"),
+                    mode)
+            if not text:
+                st.warning(err + " Using the "
+                           "built-in oracle.")
+        if not text:
+            text = builtin_answer(
+                q, c, n, t, zodiac,
+                res["today"], mode)
+        st.session_state["ask_out"] = (q, text)
+    got = st.session_state.get("ask_out")
+    if got:
+        question, text = got
+        st.markdown(text)
+        save_buttons(st, f"Oracle: {question}",
+                     text, "ask")
 
 
 def show_match(st, res, zodiac, cast, mode):
@@ -160,6 +200,7 @@ def show_match(st, res, zodiac, cast, mode):
     them = st.session_state.get("them")
     if not them:
         return
+    parts = []
     me_nm = res["data"]["name"].split(" ")[0] \
         or "You"
     th_nm = them["data"]["name"].split(" ")[0] \
@@ -167,26 +208,31 @@ def show_match(st, res, zodiac, cast, mode):
     found = compat.cross_aspects(
         res["chart"], them["chart"])
     harm, spark = compat.scores(found)
-    st.subheader(f"{me_nm} + {th_nm}")
+    title = f"{me_nm} + {th_nm}"
+    st.subheader(title)
     st.progress(harm, text=f"Harmony {harm}")
     st.progress(spark, text=f"Spark {spark}")
+    parts.append(f"Harmony {harm} · "
+                 f"Spark {spark}")
     lp_a = res["nums"].get("Life Path")
     lp_b = them["nums"].get("Life Path")
-    style.card(st, f"Life Paths {lp_a} + {lp_b}",
-               compat.number_match(lp_a, lp_b))
+    card(st, parts, f"Life Paths {lp_a} + {lp_b}",
+         compat.number_match(lp_a, lp_b))
     for who, r in ((me_nm, res), (th_nm, them)):
         els = compat.elements(r["chart"], zodiac)
         txt = ", ".join(f"{n} {s} ({e})"
                         for n, s, e in els)
-        style.card(st, who, txt)
+        card(st, parts, who, txt)
     for f in found[:12]:
         a = ASPECT[f["aspect"]]
         head = (f"{me_nm}'s {f['a']} {a['glyph']}"
                 f" {th_nm}'s {f['b']} "
                 f"(orb {f['orb']:.1f}°)")
-        style.card(st, head, compat.cross_line(
+        card(st, parts, head, compat.cross_line(
             f, me_nm, th_nm) + " "
             + aspect_read(f["aspect"], mode))
+    save_buttons(st, title, "\n\n".join(parts),
+                 "match")
     summ = (f"PERSON A ({me_nm}):\n"
             + chart_summary(res["chart"],
                             res["nums"], [], zodiac)
@@ -202,4 +248,4 @@ def show_match(st, res, zodiac, cast, mode):
               "Give a compatibility reading for "
               "A and B: strengths, friction, and "
               "how they can meet each other.",
-              summ, mode)
+              summ, mode, "aimatch")
