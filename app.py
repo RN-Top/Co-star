@@ -38,6 +38,10 @@ def cast(data):
 zodiac = st.radio("Zodiac for readings",
                   ["Tropical", "Sidereal"],
                   horizontal=True)
+funny = st.toggle("Humor mode", value=False,
+                  help="Same exact chart, "
+                       "funnier readings.")
+mode = "Humor" if funny else "Serious"
 
 tabs = st.tabs(["Birth", "Today", "World",
                 "Chart", "Readings", "Numbers",
@@ -54,7 +58,7 @@ with tabs[0]:
                        "other tabs.")
 
 with tabs[2]:
-    tabs_oracle.show_world(st)
+    tabs_oracle.show_world(st, mode)
 
 res = st.session_state.get("me")
 NEED = [1, 3, 4, 5, 6, 7]
@@ -65,17 +69,21 @@ if not res:
                     "Birth tab first.")
 else:
     with tabs[1]:
-        tabs_oracle.show_today(st, res, zodiac)
+        tabs_oracle.show_today(
+            st, res, zodiac, mode)
     with tabs[3]:
         tabs_chart.show_chart(st, res, zodiac)
     with tabs[4]:
-        tabs_chart.show_readings(st, res, zodiac)
+        tabs_chart.show_readings(
+            st, res, zodiac, mode)
     with tabs[5]:
-        tabs_chart.show_numbers(st, res)
+        tabs_chart.show_numbers(st, res, mode)
     with tabs[6]:
         tabs_chart.show_bridge(st, res, zodiac)
     with tabs[7]:
-        tabs_oracle.show_ask(st, res, zodiac)
+        tabs_oracle.show_ask(
+            st, res, zodiac, mode)
 
 with tabs[8]:
-    tabs_oracle.show_match(st, res, zodiac, cast)
+    tabs_oracle.show_match(
+        st, res, zodiac, cast, mode)
