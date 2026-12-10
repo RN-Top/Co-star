@@ -11,6 +11,10 @@ Birthday astrology + numerology oracle
 - **World** – today's sky for everyone:
   Moon phase, Moon sign, retrogrades,
   planet aspects (+ AI reading)
+- **Horoscope** – all 12 signs for today,
+  this week and this year, from today's
+  real sky (whole-sign solar houses).
+  Works without casting a chart
 - **Chart** – wheel and table, tropical
   and sidereal side by side
 - **Readings** – every placement and aspect

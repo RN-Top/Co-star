@@ -10,6 +10,7 @@ import numerology as nu
 from inputs import birth_form, to_utc
 import tabs_chart
 import tabs_oracle
+import tabs_horoscope
 
 st.set_page_config(page_title=style.APP_NAME,
                    page_icon="✨",
@@ -44,7 +45,8 @@ funny = st.toggle("Humor mode", value=False,
 mode = "Humor" if funny else "Serious"
 
 tabs = st.tabs(["Birth", "Today", "World",
-                "Chart", "Readings", "Numbers",
+                "Horoscope", "Chart",
+                "Readings", "Numbers",
                 "Bridge", "Ask", "Match"])
 
 with tabs[0]:
@@ -61,7 +63,12 @@ with tabs[2]:
     tabs_oracle.show_world(st, mode)
 
 res = st.session_state.get("me")
-NEED = [1, 3, 4, 5, 6, 7]
+
+with tabs[3]:
+    tabs_horoscope.show_horoscope(
+        st, res, zodiac, mode)
+
+NEED = [1, 4, 5, 6, 7, 8]
 if not res:
     for k in NEED:
         with tabs[k]:
@@ -71,19 +78,19 @@ else:
     with tabs[1]:
         tabs_oracle.show_today(
             st, res, zodiac, mode)
-    with tabs[3]:
-        tabs_chart.show_chart(st, res, zodiac)
     with tabs[4]:
+        tabs_chart.show_chart(st, res, zodiac)
+    with tabs[5]:
         tabs_chart.show_readings(
             st, res, zodiac, mode)
-    with tabs[5]:
-        tabs_chart.show_numbers(st, res, mode)
     with tabs[6]:
-        tabs_chart.show_bridge(st, res, zodiac)
+        tabs_chart.show_numbers(st, res, mode)
     with tabs[7]:
+        tabs_chart.show_bridge(st, res, zodiac)
+    with tabs[8]:
         tabs_oracle.show_ask(
             st, res, zodiac, mode)
 
-with tabs[8]:
+with tabs[9]:
     tabs_oracle.show_match(
         st, res, zodiac, cast, mode)
