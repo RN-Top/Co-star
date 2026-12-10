@@ -59,3 +59,58 @@ def show_readings(st, res, zodiac, mode):
     for p in c["points"]:
         sign = sign_of(p[key])
         with st.expander(title(p, zodiac)):
+            st.write(placement(p, zodiac))
+            if mode == "Humor":
+                st.write(
+                    f"{p['name']}: "
+                    f"{H.PLANET_JOKE[p['name']]}. "
+                    f"{H.SIGN_JOKE[sign]}")
+            else:
+                st.write(PLANET[p["name"]]["read"])
+                s = SIGN[sign]
+                st.write(
+                    f"{s['glyph']} {sign} "
+                    f"({s['element']}, "
+                    f"{s['mode']}, ruled by "
+                    f"{s['ruler']}): {s['read']}")
+            dl = dignity_line(p, zodiac, mode)
+            if dl:
+                st.write(dl)
+            if p["house"] and mode != "Humor":
+                st.write(HOUSE[p["house"]][1])
+    st.subheader("Aspects")
+    pts = [p for p in c["points"]
+           if p["name"] in MAIN
+           or p["name"] == "Ascendant"]
+    for f in find_aspects(pts, pts)[:20]:
+        a = ASPECT[f["aspect"]]
+        head = (f"{f['a']} {a['glyph']} "
+                f"{f['b']} · {f['aspect']} "
+                f"(orb {f['orb']:.1f}°)")
+        style.card(st, head, aspect_line(f) + " "
+                   + aspect_read(f["aspect"], mode))
+
+
+def show_numbers(st, res, mode):
+    nums = res["nums"]
+    if "Expression" not in nums:
+        st.info("Add your full birth name in "
+                "the Birth tab for name numbers.")
+    for kind, n in nums.items():
+        nm = NUMBER[n][0]
+        head = f"{kind}: {n} · {nm}"
+        body = (f"<i>{KIND[kind]}</i><br>"
+                f"{number_read(n, mode)}")
+        if kind == "Personal Year" and \
+                mode != "Humor":
+            body += f"<br>This is {YEAR[n]}"
+        style.card(st, head, body)
+
+
+def show_bridge(st, res, zodiac):
+    st.caption("Where your numbers meet your "
+               "chart. Number-planet links are "
+               "Cheiro's (modern, 1920s).")
+    for head, body in bridge(res["chart"],
+                             res["nums"], zodiac):
+        style.card(st, head, body)
