@@ -5,7 +5,7 @@ from wheel import svg_wheel
 from oracle import title, placement, aspect_line
 from oracle import MAIN, dignity_line
 from oracle import aspect_read, number_read
-from oracle import sect_line
+from oracle import sect_line, chart_summary
 from texts_signs import SIGN
 from texts_planets import PLANET
 from texts_houses import HOUSE
@@ -14,6 +14,7 @@ from texts_numbers import NUMBER, KIND, YEAR
 import texts_humor as H
 from bridge import bridge
 from saver import save_buttons
+from tabs_oracle import ai_button
 import style
 
 
@@ -74,6 +75,15 @@ def show_readings(st, res, zodiac, mode):
     c = res["chart"]
     parts = []
     st.subheader(f"Placements ({zodiac})")
+    ai_button(st, "AI full chart reading",
+              "Give my full birth chart reading: "
+              "who I am, how I love, work and "
+              "grow. Use the tightest aspects and "
+              "the strongest placements.",
+              chart_summary(c, res["nums"], [],
+                            zodiac,
+                            res["data"]["name"]),
+              mode, "aichart" + zodiac)
     sl = sect_line(c)
     if sl and mode != "Humor":
         style.card(st, "Sect", sl)
@@ -92,10 +102,9 @@ def show_readings(st, res, zodiac, mode):
             s = SIGN[sign]
             lines.append(PLANET[p["name"]]["read"])
             lines.append(
-                f"{s['glyph']} {sign} "
-                f"({s['element']}, {s['mode']}, "
-                f"ruled by {s['ruler']}): "
-                f"{s['read']}")
+                f"{s['glyph']} {sign}: "
+                f"{s['element']}, {s['mode']}, "
+                f"ruled by {s['ruler']}.")
         dl = dignity_line(p, zodiac, mode)
         if dl:
             lines.append(dl)

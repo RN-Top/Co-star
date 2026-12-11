@@ -41,6 +41,12 @@ def show_world(st, mode):
     sky = world.sky_now(now_utc())
     title = f"World sky · {datetime.now():%B %d, %Y}"
     st.subheader("The sky today, for everyone")
+    ai_button(st, "AI world reading",
+              "Give today's world astrology "
+              "reading: the mood of the day for "
+              "everyone, from this sky only.",
+              world.world_summary(sky), mode,
+              "aiworld")
     ph, text, lit, _ = world.moon_phase(sky)
     card(st, parts, f"{ph} · {lit:.0f}% lit",
          world.phase_text(ph, text, mode))
@@ -72,12 +78,6 @@ def show_world(st, mode):
         f"{r['R']}".strip() for r in rows))
     save_buttons(st, title, "\n\n".join(parts),
                  "world")
-    ai_button(st, "AI world reading",
-              "Give today's world astrology "
-              "reading: the mood of the day for "
-              "everyone, from this sky only.",
-              world.world_summary(sky), mode,
-              "aiworld")
 
 
 def show_today(st, res, zodiac, mode):
@@ -86,6 +86,16 @@ def show_today(st, res, zodiac, mode):
     st.subheader(title)
     sky = world.sky_now(now_utc())
     tr = transits(res["chart"], now_utc())
+    summ = (chart_summary(res["chart"],
+                          res["nums"], tr, zodiac,
+                          res["data"]["name"])
+            + "\n\nWorld sky today:\n"
+            + world.world_summary(sky))
+    ai_button(st, "AI daily reading",
+              "Give my reading for today from my "
+              "birth chart, today's transits and "
+              "my day number. Name each transit "
+              "you use.", summ, mode, "aitoday")
     for line in world.daily_lines(
             res["chart"], sky, tr, res["nums"],
             mode):
@@ -112,37 +122,43 @@ def show_today(st, res, zodiac, mode):
         card(st, parts, head, body)
     save_buttons(st, title, "\n\n".join(parts),
                  "today")
-    summ = (chart_summary(res["chart"],
-                          res["nums"], tr, zodiac,
-                          res["data"]["name"])
-            + "\n\nWorld sky today:\n"
-            + world.world_summary(sky))
-    ai_button(st, "AI daily reading",
-              "Give my reading for today from my "
-              "birth chart, today's transits and "
-              "my day number. Name each transit "
-              "you use.", summ, mode, "aitoday")
 
 
 def ai_button(st, label, question, summary,
               mode, key):
-    """AI reading that stays on screen, with
-    save buttons."""
+    """AI reading in its own box. Stays on
+    screen and shows any error plainly."""
     api = secret(st, "ANTHROPIC_API_KEY")
     if not api:
+        st.caption("AI readings are off: add "
+                   "ANTHROPIC_API_KEY in Streamlit "
+                   "Settings → Secrets.")
         return
     store = "ai_" + key
-    if st.button(label, key=key + "_btn"):
-        with st.spinner("Reading the sky..."):
-            text, err = ask_claude(
-                api, question, summary,
-                secret(st, "ANTHROPIC_MODEL"),
-                mode)
-        st.session_state[store] = text or err
-    out = st.session_state.get(store)
-    if out:
-        st.markdown(out)
-        save_buttons(st, label, out, key)
+    box = st.container(border=True)
+    with box:
+        if st.button("✨ " + label,
+                     key=key + "_btn",
+                     use_container_width=True):
+            with st.spinner("Claude is reading "
+                            "the sky..."):
+                text, err = ask_claude(
+                    api, question, summary,
+                    secret(st, "ANTHROPIC_MODEL"),
+                    mode)
+            st.session_state[store] = {
+                "text": text, "err": err,
+                "mode": mode}
+        got = st.session_state.get(store)
+        if not got:
+            return
+        if got["err"]:
+            st.error(got["err"])
+            return
+        st.markdown(f"**{label}** "
+                    f"({got['mode']})")
+        st.markdown(got["text"])
+        save_buttons(st, label, got["text"], key)
 
 
 def show_ask(st, res, zodiac, mode):
@@ -210,6 +226,22 @@ def show_match(st, res, zodiac, cast, mode):
     harm, spark = compat.scores(found)
     title = f"{me_nm} + {th_nm}"
     st.subheader(title)
+    summ = (f"PERSON A ({me_nm}):\n"
+            + chart_summary(res["chart"],
+                            res["nums"], [], zodiac)
+            + f"\n\nPERSON B ({th_nm}):\n"
+            + chart_summary(them["chart"],
+                            them["nums"], [], zodiac)
+            + "\n\nCross aspects:\n"
+            + "\n".join(
+                f"- A {f['a']} {f['aspect']} "
+                f"B {f['b']} ({f['orb']:.1f}°)"
+                for f in found[:15]))
+    ai_button(st, "AI compatibility reading",
+              "Give a compatibility reading for "
+              "A and B: strengths, friction, and "
+              "how they can meet each other.",
+              summ, mode, "aimatch")
     st.progress(harm, text=f"Harmony {harm}")
     st.progress(spark, text=f"Spark {spark}")
     parts.append(f"Harmony {harm} · "
@@ -233,19 +265,3 @@ def show_match(st, res, zodiac, cast, mode):
             + aspect_read(f["aspect"], mode))
     save_buttons(st, title, "\n\n".join(parts),
                  "match")
-    summ = (f"PERSON A ({me_nm}):\n"
-            + chart_summary(res["chart"],
-                            res["nums"], [], zodiac)
-            + f"\n\nPERSON B ({th_nm}):\n"
-            + chart_summary(them["chart"],
-                            them["nums"], [], zodiac)
-            + "\n\nCross aspects:\n"
-            + "\n".join(
-                f"- A {f['a']} {f['aspect']} "
-                f"B {f['b']} ({f['orb']:.1f}°)"
-                for f in found[:15]))
-    ai_button(st, "AI compatibility reading",
-              "Give a compatibility reading for "
-              "A and B: strengths, friction, and "
-              "how they can meet each other.",
-              summ, mode, "aimatch")

@@ -9,6 +9,8 @@ from texts_numbers import NUMBER, YEAR
 from dignity import dignity, MEANING
 from dignity import sect, SECT_TEXT
 import texts_humor as H
+from delin import delin, decan_line
+from delin import degree_note
 
 MAIN = ["Sun", "Moon", "Mercury", "Venus",
         "Mars", "Jupiter", "Saturn", "Uranus",
@@ -21,8 +23,15 @@ def lon_of(p, zodiac):
 
 
 def placement(p, zodiac):
-    """One sentence for a planet's placement."""
-    sign = sign_of(lon_of(p, zodiac))
+    """The reading for one placement: its own
+    planet-in-sign text, house and decan."""
+    lon = lon_of(p, zodiac)
+    sign = sign_of(lon)
+    parts = []
+    own = delin(p["name"], sign)
+    if own:
+        parts.append(f"{p['name']} in {sign}: "
+                     f"{own}")
     line = (f"You express "
             f"{PLANET[p['name']]['drive']} "
             f"{SIGN[sign]['style']}")
@@ -31,7 +40,12 @@ def placement(p, zodiac):
         line += f", in matters of {area}"
     if p["retro"]:
         line += ", turned inward (retrograde)"
-    return line + "."
+    parts.append(line + ".")
+    parts.append(decan_line(lon))
+    note = degree_note(lon)
+    if note:
+        parts.append(note)
+    return " ".join(parts)
 
 
 def dignity_line(p, zodiac, mode="Serious"):

@@ -48,13 +48,6 @@ def show_horoscope(st, res, zodiac, mode):
     title = (f"{sign} horoscope · {when} · "
              f"{day:%B %d, %Y}")
     st.subheader(title)
-    for ln in lines:
-        st.markdown(ln)
-    st.caption("Whole-sign solar houses from "
-               "today's real planet positions. "
-               "For reflection, not prediction.")
-    save_buttons(st, title, "\n\n".join(lines),
-                 "horo")
     ai_button(st, "AI horoscope",
               f"Write the {when.lower()} "
               f"horoscope for {sign} from this "
@@ -63,3 +56,10 @@ def show_horoscope(st, res, zodiac, mode):
               hz.summary(sky, sign, zodiac),
               mode, "aihoro" + sign
               + when.replace(" ", ""))
+    for ln in lines:
+        st.markdown(ln)
+    st.caption("Whole-sign solar houses from "
+               "today's real planet positions. "
+               "For reflection, not prediction.")
+    save_buttons(st, title, "\n\n".join(lines),
+                 "horo")
