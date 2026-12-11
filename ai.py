@@ -13,8 +13,8 @@ from style import APP_NAME
 URL = "https://api.anthropic.com/v1/messages"
 DEFAULT_MODEL = "claude-sonnet-5-5"
 BACKUP_MODELS = ["claude-sonnet-5-5",
-                 "claude-haiku-5-5",
-                 "claude-sonnet-4-5"]
+                 "claude-haiku-5-5"]
+MODELS_URL = "https://api.anthropic.com/v1/models"
 
 BASE = (
     "You are the oracle inside " + APP_NAME
@@ -120,21 +120,58 @@ def is_model_error(code, msg):
     return code in (400, 404) and "model" in low
 
 
+def list_models(key, timeout=20):
+    """Model IDs this key can use, best first:
+    Sonnet, then Opus, then Haiku, newest
+    first within each."""
+    req = urllib.request.Request(
+        MODELS_URL + "?limit=100",
+        headers={
+            "x-api-key": key.strip(),
+            "anthropic-version": "2023-06-01",
+        })
+    try:
+        with urllib.request.urlopen(
+                req, timeout=timeout) as r:
+            data = json.load(r)
+    except Exception:
+        return []
+    ids = [m.get("id", "")
+           for m in data.get("data", [])]
+    ids = [i for i in ids if i]
+
+    def rank(i):
+        for n, fam in enumerate(
+                ("sonnet", "opus", "haiku")):
+            if fam in i:
+                return n
+        return 3
+    return sorted(ids, key=rank)
+
+
 def ask_claude(key, question, summary,
                model=None, mode="Serious",
                timeout=90):
-    """Returns (text, error). Tries backup
-    models if the first model name fails."""
+    """Returns (text, error). If a model name
+    is not found, asks the API which models
+    this key can use and tries those."""
     if not key or not key.strip():
         return None, ("No API key found. Add "
                       "ANTHROPIC_API_KEY in "
                       "Streamlit Secrets.")
-    models = [model or DEFAULT_MODEL]
-    for m in BACKUP_MODELS:
-        if m not in models:
+    models = []
+    for m in [model, DEFAULT_MODEL] + \
+            BACKUP_MODELS:
+        if m and m not in models:
             models.append(m)
-    last = "No reply from the API."
-    for m in models:
+    first_err = None
+    looked_up = False
+    tried = []
+    while models:
+        m = models.pop(0)
+        if m in tried:
+            continue
+        tried.append(m)
         body = {
             "model": m,
             "max_tokens": 1200,
@@ -157,14 +194,24 @@ def ask_claude(key, question, summary,
             text = "\n".join(parts).strip()
             if text:
                 return text, None
-            last = ("The API answered but sent no "
-                    "text. Try again.")
+            first_err = first_err or (
+                "The API answered but sent no "
+                "text. Try again.")
             continue
         if code == 0:
             return None, ("Could not reach the "
                           "API: " + msg)
-        if is_model_error(code, msg):
-            last = friendly(code, msg)
-            continue
-        return None, friendly(code, msg)
-    return None, last
+        if not is_model_error(code, msg):
+            return None, friendly(code, msg)
+        first_err = first_err or \
+            friendly(code, msg)
+        if not looked_up:
+            looked_up = True
+            found = list_models(key)
+            models = [i for i in found
+                      if i not in tried][:4] \
+                + models
+        if len(tried) >= 7:
+            break
+    return None, (first_err or "No reply.") + \
+        " (Tried: " + ", ".join(tried) + ")"
