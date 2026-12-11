@@ -303,3 +303,6 @@ def show_match(st, res, zodiac, cast, mode):
             + aspect_read(f["aspect"], mode))
     save_buttons(st, title, "\n\n".join(parts),
                  "match")
+    from chart_pics import match_charts
+    match_charts(st, res, them, zodiac, mode,
+                 me_nm, th_nm)

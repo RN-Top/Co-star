@@ -1,7 +1,7 @@
 """Chart, Readings, Numbers and Bridge tabs."""
-import streamlit.components.v1 as components
 from chart import deg_text, sign_of, find_aspects
-from wheel import svg_wheel
+from wheel_png import wheel_png
+from chart_pics import show_png
 from oracle import title, placement, aspect_line
 from oracle import MAIN, dignity_line
 from oracle import aspect_read, number_read
@@ -33,13 +33,12 @@ def show_chart(st, res, zodiac):
                    "rising sign are left out, "
                    "and the Moon may be off by "
                    "up to 7°.")
-    svg = svg_wheel(c, zodiac)
-    components.html(svg, height=380)
-    st.download_button(
-        "Save wheel picture (SVG)",
-        data=svg.encode("utf-8"),
-        file_name="chart-wheel.svg",
-        mime="image/svg+xml", key="wheel_svg")
+    name = f"{who(res)} · birth chart"
+    if name.startswith("My "):
+        name = "My birth chart"
+    show_png(st, wheel_png(c, zodiac,
+                           title=name),
+             name, "wheel_pic")
     rows = []
     for p in c["points"]:
         rows.append({

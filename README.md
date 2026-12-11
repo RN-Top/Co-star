@@ -24,12 +24,16 @@ Birthday astrology + numerology oracle
 - **Bridge** – where your numbers meet
   your planets and degrees
 - **Ask** – ask the oracle a question
-- **Match** – compatibility with someone
+- **Match** – compatibility with someone,
+  plus two saveable charts: a bi-wheel
+  (both charts together) and a composite
+  (the relationship's own chart)
 
 ## Saving readings
 Every reading has "Save as text" (.txt)
 and "Save as picture" (.png) buttons. The
-Chart tab also saves the wheel as SVG.
+Chart and Match tabs save clear chart
+pictures with aspect lines and a key.
 Pictures use the DejaVu Sans font in
 fonts/ (free license in that folder).
 
