@@ -17,9 +17,45 @@ import style
 
 def secret(st, name):
     try:
-        return st.secrets.get(name)
+        val = st.secrets.get(name)
+    except Exception:
+        val = None
+    if name == "ANTHROPIC_API_KEY" and not val:
+        val = find_key(st)
+    if isinstance(val, str):
+        val = val.strip().strip('"').strip("'")
+    return val or None
+
+
+def find_key(st):
+    """Find the API key even if it was saved
+    under another name or inside a section."""
+    try:
+        items = list(st.secrets.items())
     except Exception:
         return None
+    seen = []
+    while items:
+        k, v = items.pop()
+        if hasattr(v, "items"):
+            items.extend(v.items())
+            continue
+        if not isinstance(v, str):
+            continue
+        name = str(k).upper()
+        v = v.strip().strip('"').strip("'")
+        if v.startswith("sk-ant-"):
+            return v
+        if ("ANTHROPIC" in name
+                or "CLAUDE" in name
+                or "API_KEY" in name):
+            seen.append(v)
+    return seen[0] if seen else None
+
+
+def key_hint(api):
+    return f"…{api[-4:]}" if len(api) > 8 \
+        else "(too short)"
 
 
 def now_utc():
@@ -137,6 +173,8 @@ def ai_button(st, label, question, summary,
     store = "ai_" + key
     box = st.container(border=True)
     with box:
+        st.caption(f"AI key found "
+                   f"({key_hint(api)})")
         if st.button("✨ " + label,
                      key=key + "_btn",
                      use_container_width=True):
