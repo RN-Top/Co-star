@@ -115,6 +115,27 @@ def call(key, body, timeout):
         return None, 0, str(e)
 
 
+def text_of(data):
+    parts = [c.get("text", "")
+             for c in data.get("content", [])
+             if c.get("type") == "text"]
+    return "\n".join(parts).strip()
+
+
+def empty_reason(data):
+    """Say what came back when there's no
+    text, so the problem can be fixed."""
+    kinds = [c.get("type", "?")
+             for c in data.get("content", [])]
+    stop = data.get("stop_reason")
+    if stop == "refusal":
+        return ("Claude declined this request. "
+                "Try rewording the question.")
+    return ("The API answered but sent no text "
+            f"(stop: {stop}, blocks: "
+            f"{', '.join(kinds) or 'none'}).")
+
+
 def is_model_error(code, msg):
     low = msg.lower()
     return code in (400, 404) and "model" in low
@@ -174,7 +195,8 @@ def ask_claude(key, question, summary,
         tried.append(m)
         body = {
             "model": m,
-            "max_tokens": 1200,
+            "max_tokens": 3000,
+            "thinking": {"type": "disabled"},
             "system": system_for(mode),
             "messages": [{
                 "role": "user",
@@ -186,17 +208,26 @@ def ask_claude(key, question, summary,
         }
         data, code, msg = call(key, body,
                                timeout)
+        if data is None and code == 400 and \
+                "thinking" in msg.lower():
+            body.pop("thinking", None)
+            data, code, msg = call(key, body,
+                                   timeout)
         if data is not None:
-            parts = [c.get("text", "")
-                     for c in data.get("content",
-                                       [])
-                     if c.get("type") == "text"]
-            text = "\n".join(parts).strip()
+            text = text_of(data)
+            if not text and data.get(
+                    "stop_reason") == "max_tokens":
+                body.pop("thinking", None)
+                body["max_tokens"] = 8000
+                more, _, _ = call(key, body,
+                                  timeout)
+                if more is not None:
+                    data = more
+                    text = text_of(data)
             if text:
                 return text, None
-            first_err = first_err or (
-                "The API answered but sent no "
-                "text. Try again.")
+            first_err = first_err or \
+                empty_reason(data)
             continue
         if code == 0:
             return None, ("Could not reach the "
